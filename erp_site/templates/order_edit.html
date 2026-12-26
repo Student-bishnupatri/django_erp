@@ -1,0 +1,30 @@
+{# ADMIN: edit all fields of one purchase order. #}
+{% extends "base.html" %}
+{% block body %}
+  <form method="post" class="card">
+    <h3>Edit order</h3>
+    {% csrf_token %}
+    <label>PO No.</label>
+    <input name="po_no" value="{{ o.po_no }}" required>
+    <label>PO date</label>
+    <input type="date" name="po_date" value="{{ o.po_date|default:'' }}">
+    <label>Customer name</label>
+    <input name="customer" value="{{ o.customer }}" required>
+    <label>Delivery date</label>
+    <input type="date" name="delivery_date" value="{{ o.delivery_date|default:'' }}">
+    <label>Item No.</label>
+    <input name="item_no" value="{{ o.item_no|default:'' }}">
+    <label>Item details</label>
+    <textarea name="item_details" rows="3">{{ o.item_details|default:"" }}</textarea>
+    <label>Status</label>
+    <select name="status">
+      {% for s in statuses %}
+        <option {% if s == o.status %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <label>Remarks</label>
+    <input name="remark" value="{{ o.remark|default:'' }}">
+    <button type="submit">Save</button>
+    <a href="{% url 'hr:orders' %}">Cancel</a>
+  </form>
+{% endblock %}

@@ -1,0 +1,139 @@
+{# Groups. ADMIN: table with details of every group + Edit/New modals. EMPLOYEE: read-only cards for own groups. #}
+{% extends "base.html" %}
+{% load hr_filters %}
+{% block body %}
+  {% if hr_user.role == 'admin' %}
+    <div class="phead">
+      <h2>Groups</h2>
+      <input id="gsearch" placeholder="Search group / leader / member / project">
+      <button type="button" id="gadd">+ New group</button>
+    </div>
+
+    <div class="card pbox">
+      <table>
+        <thead>
+          <tr>
+            <th>Sl.No</th>
+            <th>Group</th>
+            <th>Leader</th>
+            <th>Members</th>
+            <th>Projects</th>
+            <th>Tasks done</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for x in gl %}
+            {% with d=info|get_item:x.id %}
+              <tr class="grow">
+                <td>{{ forloop.counter }}</td>
+                <td><b>{{ x.name }}</b></td>
+                <td>{{ x.leader.name|default:"-" }}</td>
+                <td class="wrapt">
+                  <b>{{ d.members|length }}</b>
+                  <div class="note2">{{ d.members|join:", "|default:"-" }}</div>
+                </td>
+                <td class="wrapt">
+                  <b>{{ d.projects|length }}</b>
+                  {% for p in d.projects %}
+                    <div class="note2">{{ p.name }} ({{ p.status }})</div>
+                  {% endfor %}
+                </td>
+                <td>{{ d.done }}/{{ d.total }}</td>
+                <td>
+                  <button type="button" class="s" data-open="g{{ x.id }}">Edit</button>
+                  <form method="post" action="{% url 'hr:group_delete' x.id %}" class="inl" onsubmit="return confirm('Delete this group?')">
+                    {% csrf_token %}
+                    <button class="s" type="submit" style="background:#e04b4b">Delete</button>
+                  </form>
+                </td>
+              </tr>
+            {% endwith %}
+          {% empty %}
+            <tr><td colspan="7">No groups yet. Click "+ New group".</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="note2">{{ gl|length }} group(s). Tasks done = tasks of the group's projects.</p>
+
+    {% for x in gl %}
+      {% with member_ids=mem|get_item:x.id %}
+        <dialog id="g{{ x.id }}">
+          <div class="dlg">
+            <button type="button" class="s dclose" onclick="this.closest('dialog').close()">Close</button>
+            <h3>Edit group</h3>
+            <form method="post" action="{% url 'hr:group_save' x.id %}">
+              {% csrf_token %}
+              <label>Group name</label>
+              <input name="name" value="{{ x.name }}" required>
+
+              <label>Group leader</label>
+              <select name="leader">
+                <option value="">No leader</option>
+                {% for e in emps %}
+                  <option value="{{ e.id }}" {% if e.id == x.leader_id %}selected{% endif %}>{{ e.name }}</option>
+                {% endfor %}
+              </select>
+
+              <label>Members</label>
+              <div>
+                {% for e in emps %}
+                  <label class="chk">
+                    <input type="checkbox" name="m" value="{{ e.id }}" {% if e.id in member_ids %}checked{% endif %}>
+                    {{ e.name }}
+                  </label>
+                {% endfor %}
+              </div>
+              <button type="submit">Save group</button>
+            </form>
+          </div>
+        </dialog>
+      {% endwith %}
+    {% endfor %}
+
+    <dialog id="gnew">
+      <div class="dlg">
+        <button type="button" class="s dclose" onclick="this.closest('dialog').close()">Close</button>
+        <h3>New group</h3>
+        <form method="post">
+          {% csrf_token %}
+          <input name="name" placeholder="Group name" required>
+          <button type="submit">Create</button>
+        </form>
+      </div>
+    </dialog>
+
+    <script>
+      document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => document.getElementById(b.dataset.open).showModal());
+      document.getElementById('gadd').onclick = () => document.getElementById('gnew').showModal();
+      document.getElementById('gsearch').oninput = e => {
+        const t = e.target.value.toLowerCase();
+        document.querySelectorAll('.grow').forEach(r => r.style.display = r.textContent.toLowerCase().includes(t) ? '' : 'none');
+      };
+    </script>
+  {% else %}
+    <h2>Groups</h2>
+    {% for x in gl %}
+      {% with member_ids=mem|get_item:x.id %}
+        <div class="card">
+          <h3>{{ x.name }}</h3>
+          <p>Leader: <b>{{ x.leader.name|default:"-" }}</b></p>
+          <p>
+            Members:
+            {% for e in emps %}
+              {% if e.id in member_ids %}
+                {{ e.name }}{% if e.id == x.leader_id %} (Leader){% endif %}{% if not forloop.last %}, {% endif %}
+              {% endif %}
+            {% endfor %}
+          </p>
+          {% if x.leader_id == hr_user.id %}
+            <p><a href="{% url 'hr:works' %}"><b>You are the leader: assign and update work of your members here.</b></a></p>
+          {% endif %}
+        </div>
+      {% endwith %}
+    {% empty %}
+      <p>No groups yet.</p>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,56 @@
+{# Common layout for every page: top bar, menu, messages. All other pages "extend" this file. #}
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Enigma ERP</title>
+  <meta name="theme-color" content="#0fb58f">
+  <link rel="manifest" href="{% url 'hr:manifest' %}">
+  <link rel="icon" href="{% static 'icon-192.png' %}">
+  <link rel="apple-touch-icon" href="{% static 'icon-192.png' %}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="{% static 'style.css' %}">
+</head>
+<body>
+  {% if hr_user %}
+    <header>
+      <b>Enigma ERP</b>
+      <span>{{ hr_user.name }} · {{ hr_user.role }}</span>
+      <form method="post" action="{% url 'hr:logout' %}">
+        {% csrf_token %}
+        <button class="s" type="submit">Logout</button>
+      </form>
+    </header>
+    <nav>
+      {% if hr_user.role == 'admin' %}
+        <a href="{% url 'hr:overview' %}">Overview</a>
+        <a href="{% url 'hr:employees' %}">Employees</a>
+      {% endif %}
+      <a href="{% url 'hr:attendance' %}">Attendance</a>
+      <a href="{% url 'hr:works' %}">Work</a>
+      <a href="{% url 'hr:orders' %}">Orders</a>
+      <a href="{% url 'hr:expenses' %}">Expenses</a>
+      <a href="{% url 'hr:projects' %}">Projects</a>
+      <a href="{% url 'hr:groups' %}">Groups</a>
+      <a href="{% url 'hr:chat' %}">Chat{% if unread %} ({{ unread }}){% endif %}</a>
+      <a href="{% url 'hr:leaves' %}">Leaves</a>
+      <a href="{% url 'hr:emergency' %}" style="color:#e04b4b">SOS{% if hr_user.role == 'admin' and sos %} ({{ sos }}){% endif %}</a>
+      <a href="{% url 'hr:company' %}">Company</a>
+      <a href="{% url 'hr:profile' %}">Profile</a>
+    </nav>
+  {% endif %}
+
+  <main>
+    {% for m in messages %}
+      <p class="flash{% if m.tags %} flash-{{ m.tags }}{% endif %}">{{ m }}</p>
+    {% endfor %}
+    {% block body %}{% endblock %}
+  </main>
+
+  <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("{% url 'hr:sw' %}");
+  </script>
+</body>
+</html>

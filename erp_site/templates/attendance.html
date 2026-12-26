@@ -1,0 +1,149 @@
+{# Attendance. Employee: today notes + paid leave + camera/GPS punch panel + own history. Admin: all records + month/employee filter. Camera logic is in static/attendance.js. #}
+{% extends "base.html" %}
+{% load static %}
+{% block body %}
+  {% if hr_user.role != 'admin' %}
+    <div class="card">
+      <h3>Today's notes</h3>
+      {% for n in notes %}
+        <div class="note">
+          <span>{{ n.body }}</span>
+          {% if n.status == 'Completed' %}
+            <b class="ok">Completed</b>
+          {% else %}
+            <form method="post" action="{% url 'hr:work_done' n.id %}">
+              {% csrf_token %}
+              <button class="s" type="submit">Mark completed</button>
+            </form>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p>No work assigned for today.</p>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h3>Today</h3>
+      <p>
+        <strong>Paid Leave Balance:</strong> {{ paid_leave_balance }}
+      </p>
+      <p>
+        {% if td %}
+          {% if td.status == 'Paid Leave' %}
+            <b class="ok">Paid Leave marked for today</b>
+          {% else %}
+            In {{ td.check_in|default:"-" }} · Out {{ td.check_out|default:"-" }}
+            {% if td.comp_off_earned %}<b class="ok">(Sunday +1 Paid Leave earned)</b>{% endif %}
+          {% endif %}
+        {% else %}
+          Not marked yet
+        {% endif %}
+      </p>
+
+      {% if td and td.status == 'Paid Leave' %}
+        {# Paid leave already marked for today #}
+      {% elif td and td.check_out %}
+        <b class="ok">Day complete</b>
+      {% else %}
+        {% if not td %}
+          <form method="post" action="{% url 'hr:attendance_mark' 'paid_leave' %}" class="inl" style="margin-bottom:10px;">
+            {% csrf_token %}
+            <button class="s" type="submit" {% if paid_leave_balance <= 0 %}disabled{% endif %}>
+              Mark Paid Leave
+            </button>
+          </form>
+        {% endif %}
+
+        <form method="post" action="{% if td %}{% url 'hr:attendance_mark' 'out' %}{% else %}{% url 'hr:attendance_mark' 'in' %}{% endif %}" class="attendance-form">
+          {% csrf_token %}
+          <input type="hidden" name="selfie" class="selfie-data">
+          <input type="hidden" name="latitude">
+          <input type="hidden" name="longitude">
+          <video class="camera-video" autoplay playsinline muted></video>
+          <canvas class="camera-canvas" hidden></canvas>
+          <img class="selfie-preview" hidden alt="selfie">
+          <div class="actions">
+            <button type="button" class="start-camera">Open camera</button>
+            <button type="button" class="capture-selfie" disabled>Take selfie</button>
+            <button type="button" class="get-location">Get location</button>
+          </div>
+          <p class="camera-message"></p>
+          <p class="location-message"></p>
+          <button class="attendance-submit" type="submit" disabled>
+            {% if td %}Punch Out{% else %}Punch In{% endif %}
+          </button>
+        </form>
+        <script src="{% static 'attendance.js' %}"></script>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <form method="get" class="card filter">
+    <b>History</b>
+    <input type="month" name="month" value="{{ month }}">
+    {% if hr_user.role == 'admin' %}
+      <select name="emp">
+        <option value="">All employees</option>
+        {% for e in emps %}
+          <option value="{{ e.id }}" {% if emp == e.id|stringformat:"s" %}selected{% endif %}>{{ e.name }}</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+    <button class="s" type="submit">Show</button>
+    <span class="note2">{{ rows|length }} record(s)</span>
+    {% if hr_user.role == 'admin' and paid_leave_balance is not None %}
+      <span class="note2">Paid Leave Balance: {{ paid_leave_balance }}</span>
+    {% endif %}
+    <a class="s lnk right" href="{% url 'hr:calendar' %}?month={{ month }}{% if emp %}&emp={{ emp }}{% endif %}">View Attendance</a>
+  </form>
+
+  <div class="card wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          {% if hr_user.role == 'admin' %}<th>Name</th>{% endif %}
+          <th>Status</th>
+          <th>In</th>
+          <th>Out</th>
+          <th>Selfie</th>
+          <th>Location</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+          <tr>
+            <td>{{ r.day }}</td>
+            {% if hr_user.role == 'admin' %}<td>{{ r.user.name }}</td>{% endif %}
+            <td>
+              {{ r.status }}
+              {% if r.comp_off_earned %}<small>(+1 PL)</small>{% endif %}
+            </td>
+            <td>{{ r.check_in|default:"-" }}</td>
+            <td>{{ r.check_out|default:"-" }}</td>
+            <td>
+              {% if r.in_selfie %}<a href="{% url 'hr:selfie' r.in_selfie %}" target="_blank">In</a>{% endif %}
+              {% if r.out_selfie %}<a href="{% url 'hr:selfie' r.out_selfie %}" target="_blank">Out</a>{% endif %}
+            </td>
+            <td>
+              {% if r.in_address %}
+                <div><strong>In:</strong> {{ r.in_address }}</div>
+              {% elif r.in_lat %}
+                <div><strong>In:</strong> {{ r.in_lat }}, {{ r.in_lon }}</div>
+              {% endif %}
+              {% if r.out_address %}
+                <div><strong>Out:</strong> {{ r.out_address }}</div>
+              {% elif r.out_lat %}
+                <div><strong>Out:</strong> {{ r.out_lat }}, {{ r.out_lon }}</div>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{% if hr_user.role == 'admin' %}7{% else %}6{% endif %}">No attendance records found.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

@@ -1,0 +1,173 @@
+{# Company expenses: add form (bill photo mandatory above the limit), history of the last months, month totals at the bottom. #}
+{% extends "base.html" %}
+{% load hr_filters %}
+{% block body %}
+  <style>
+    .btn-paid {
+      background: #16a34a;
+      color: #ffffff;
+      border: 1px solid #15803d;
+      padding: 4px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn-paid:hover {
+      background: #15803d;
+    }
+    .badge-paid {
+      display: inline-block;
+      background: #16a34a;
+      color: #ffffff;
+      border: 1px solid #15803d;
+      padding: 4px 12px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+  </style>
+
+  <h2>Company Expenses</h2>
+
+  <form method="post" class="card" id="expform">
+    <h3>Add expense</h3>
+    {% csrf_token %}
+    <label>Amount (Rs)</label>
+    <input type="number" name="amount" id="amt" step="0.01" min="0.01" required value="{{ form.amount|default:'' }}">
+    <label>What was bought / paid for?</label>
+    <textarea name="description" rows="2" maxlength="300" required placeholder="e.g. Relay purchase for Anest panel, auto fare to site">{{ form.description|default:'' }}</textarea>
+    <label>Bill photo <b id="hint" class="note2"></b></label>
+    <input type="file" id="file" accept="image/*">
+    <input type="hidden" name="bill" id="bill" value="{{ form.bill|default:'' }}">
+    <img id="prev" class="billprev" hidden alt="bill">
+    <button type="submit">Save expense</button>
+  </form>
+
+  {% if hr_user.role == 'admin' %}
+    <form method="get" class="card filter">
+      <b>Employee</b>
+      <select name="emp" onchange="this.form.submit()">
+        <option value="">All employees</option>
+        {% for u in emps %}
+          <option value="{{ u.id }}" {% if emp == u.id|stringformat:"s" %}selected{% endif %}>{{ u.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  {% endif %}
+
+  <div class="card wrap">
+    <h3>History (last {{ months }} months)</h3>
+    <table>
+      <tr>
+        <th>Date &amp; time</th>
+        {% if hr_user.role == 'admin' %}<th>Employee</th>{% endif %}
+        <th>Description</th>
+        <th>Amount (Rs)</th>
+        <th>Bill</th>
+        {% if hr_user.role == 'admin' %}<th>Status</th>{% endif %}
+      </tr>
+      {% for e in rows %}
+        <tr>
+          <td>
+            {{ e.spent_at|slice:":10"|dmy }}<br>
+            <span class="note2">{{ e.spent_at|slice:"11:16" }}</span>
+          </td>
+          {% if hr_user.role == 'admin' %}<td>{{ e.user.name }}</td>{% endif %}
+          <td class="wrapt">{{ e.description }}</td>
+          <td><b>{{ e.amount|floatformat:2 }}</b></td>
+          <td>
+            {% if e.bill_image %}
+              <a href="{% url 'hr:bill' e.bill_image %}" target="_blank">View bill</a>
+            {% else %}
+              <span class="note2">no bill (up to Rs {{ limit }})</span>
+            {% endif %}
+          </td>
+          {% if hr_user.role == 'admin' %}
+            <td>
+              {% if e.is_paid %}
+                <span class="badge-paid">Paid</span>
+                {% if e.paid_at %}<br><span class="note2">{{ e.paid_at|slice:":16" }}</span>{% endif %}
+              {% else %}
+                <form method="post" action="{% url 'hr:expense_paid' e.id %}" class="inl">
+                  {% csrf_token %}
+                  <button class="btn-paid" type="submit">Paid</button>
+                </form>
+              {% endif %}
+            </td>
+          {% endif %}
+        </tr>
+      {% empty %}
+        <tr><td colspan="{% if hr_user.role == 'admin' %}6{% else %}5{% endif %}">No expenses in the last {{ months }} months.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="card sumbox">
+    <h3>Month totals (auto)</h3>
+    {% for label, total, n in totals %}
+      <div class="sumrow">
+        <span>{{ label }} <span class="note2">({{ n }} entries)</span></span>
+        <b>Rs {{ total|floatformat:2 }}</b>
+      </div>
+    {% endfor %}
+    <div class="sumrow grand">
+      <span>Total of {{ months }} months</span>
+      <b>Rs {{ grand|floatformat:2 }}</b>
+    </div>
+    {% if hr_user.role == 'admin' and per_emp %}
+      <h4>This month by employee</h4>
+      {% for name, t in per_emp %}
+        <div class="sumrow">
+          <span>{{ name }}</span>
+          <b>Rs {{ t|floatformat:2 }}</b>
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <script>
+    const LIMIT = {{ limit }},
+          amt = document.getElementById('amt'),
+          hint = document.getElementById('hint'),
+          file = document.getElementById('file'),
+          bill = document.getElementById('bill'),
+          prev = document.getElementById('prev');
+
+    function upd() {
+      const over = parseFloat(amt.value) > LIMIT;
+      hint.textContent = over ? '(ZARURI: Rs ' + LIMIT + ' se upar)' : '(optional: Rs ' + LIMIT + ' tak)';
+      hint.style.color = over ? '#e04b4b' : '';
+    }
+    amt.addEventListener('input', upd);
+    upd();
+
+    if (bill.value) {
+      prev.src = bill.value;
+      prev.hidden = false;
+    }
+
+    file.addEventListener('change', () => {
+      const f = file.files[0];
+      if (!f) return;
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(im.width, im.height)),
+              c = document.createElement('canvas');
+        c.width = Math.round(im.width * k);
+        c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        bill.value = c.toDataURL('image/jpeg', 0.8);
+        prev.src = bill.value;
+        prev.hidden = false;
+      };
+      im.onerror = () => alert('Ye photo khul nahi payi, dusri photo chuno');
+      im.src = URL.createObjectURL(f);
+    });
+
+    document.getElementById('expform').addEventListener('submit', e => {
+      if (parseFloat(amt.value) > LIMIT && !bill.value) {
+        e.preventDefault();
+        alert('Rs ' + LIMIT + ' se upar ke kharche mein bill ki photo lagana zaroori hai');
+      }
+    });
+  </script>
+{% endblock %}

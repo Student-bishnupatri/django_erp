@@ -1,0 +1,116 @@
+
+{% extends "base.html" %}
+{% load hr_filters %}
+{% block body %}
+  <div class="phead">
+    <h2>Projects</h2>
+    <input id="psearch" placeholder="Search name / location / group">
+    <select id="pstat">
+      <option value="">All status</option>
+      {% for s in pstatus %}
+        <option>{{ s }}</option>
+      {% endfor %}
+    </select>
+    {% if hr_user.role == 'admin' %}
+      <button type="button" id="addbtn">+ Add project</button>
+    {% endif %}
+  </div>
+
+  <div class="card pbox">
+    <table>
+      <thead>
+        <tr>
+          <th>Sl.No</th>
+          <th>Name</th>
+          <th>Location</th>
+          <th>Group</th>
+          <th>From date</th>
+          <th>To date</th>
+          <th>Status</th>
+          <th>Progress</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="pbody">
+        {% for p in rows %}
+          <tr class="prow" data-pid="{{ p.id }}" data-status="{{ p.status }}">
+            <td>{{ forloop.counter }}</td>
+            <td><b>{{ p.name }}</b></td>
+            <td>{{ p.location|default:"-" }}</td>
+            <td>{{ p.grp.name|default:"-" }}</td>
+            <td>{% if p.start_date %}{{ p.start_date|dmy }}{% else %}-{% endif %}</td>
+            <td>{% if p.end_date %}{{ p.end_date|dmy }}{% else %}-{% endif %}</td>
+            <td><span class="tag">{{ p.status }}</span></td>
+            <td>{% if p.progress is not None %}{{ p.progress }}%{% else %}-{% endif %}</td>
+            <td><button type="button" class="s openp">Open</button></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="9">No projects yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  
+
+  {% if hr_user.role == 'admin' %}
+    <dialog id="adddlg">
+      <div class="dlg">
+        <button type="button" class="s dclose" onclick="this.closest('dialog').close()">Close</button>
+        <h3>Add project</h3>
+        <form method="post">
+          {% csrf_token %}
+          <input name="name" placeholder="Project name" required>
+          <input name="location" placeholder="Location">
+          <select name="grp_id">
+            <option value="">No group</option>
+            {% for x in groups %}
+              <option value="{{ x.id }}">{{ x.name }}</option>
+            {% endfor %}
+          </select>
+          <div class="row2">
+            <input type="date" name="start_date">
+            <input type="date" name="end_date">
+          </div>
+          <textarea name="description" rows="2" placeholder="Description"></textarea>
+          <button type="submit">Add project</button>
+        </form>
+      </div>
+    </dialog>
+  {% endif %}
+
+  <dialog id="dlg">
+    <div class="dlg" id="dlgbody"></div>
+  </dialog>
+
+  <script>
+    const dlg = document.getElementById('dlg'),
+          body = document.getElementById('dlgbody'),
+          rowsEl = [...document.querySelectorAll('.prow')];
+
+    async function openP(id) {
+      const r = await fetch('/projects/' + id + '/panel', { credentials: 'same-origin' });
+      if (!r.ok) return;
+      body.innerHTML = await r.text();
+      if (!dlg.open) dlg.showModal();
+    }
+
+    rowsEl.forEach(tr => tr.addEventListener('click', () => openP(tr.dataset.pid)));
+    const add = document.getElementById('addbtn');
+    if (add) add.onclick = () => document.getElementById('adddlg').showModal();
+
+    function filt() {
+      const t = document.getElementById('psearch').value.toLowerCase(),
+            s = document.getElementById('pstat').value;
+      rowsEl.forEach(r => r.style.display = (r.textContent.toLowerCase().includes(t) && (!s || r.dataset.status === s)) ? '' : 'none');
+    }
+
+    document.getElementById('psearch').oninput = filt;
+    document.getElementById('pstat').onchange = filt;
+
+    const o = new URLSearchParams(location.search).get('open');
+    if (o) {
+      openP(o);
+      history.replaceState(null, '', "{% url 'hr:projects' %}");
+    }
+  </script>
+{% endblock %}

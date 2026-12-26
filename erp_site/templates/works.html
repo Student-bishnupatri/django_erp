@@ -1,0 +1,70 @@
+{# Work list. Assign form (admin/leader), status + remark update, delete. #}
+{% extends "base.html" %}
+{% block body %}
+  {% if can_assign %}
+    <form method="post" class="card">
+      <h3>Assign work</h3>
+      {% csrf_token %}
+      <select name="user_id">
+        {% for e in emps %}
+          <option value="{{ e.id }}">{{ e.name }}</option>
+        {% endfor %}
+      </select>
+      <select name="project_id">
+        <option value="">No project</option>
+        {% for p in projects %}
+          <option value="{{ p.id }}">{{ p.name }}</option>
+        {% endfor %}
+      </select>
+      <select name="kind">
+        <option>Daily</option>
+        <option>Weekly</option>
+      </select>
+      <input type="date" name="day" value="{{ today }}">
+      <textarea name="body" rows="3" required placeholder="Work to do"></textarea>
+      <button type="submit">Assign</button>
+    </form>
+  {% endif %}
+
+  {% for w in rows %}
+    <div class="card">
+      <b>
+        {{ w.day }} · {{ w.kind }}
+        {% if w.project %} · {{ w.project.name }}{% endif %}
+        {% if hr_user.role == 'admin' or w.user_id != hr_user.id %} · {{ w.user.name }}{% endif %}
+      </b>
+      <p>{{ w.body }}</p>
+      <p>
+        Status:
+        <b class="{% if w.status == 'Completed' %}ok{% else %}pend{% endif %}">{{ w.status|default:"Pending" }}</b>
+        {% if w.remark %} · {{ w.remark }}{% endif %}
+        {% if w.status == 'Completed' %} · {{ w.done_at }}{% endif %}
+      </p>
+
+      {% if hr_user.role == 'admin' or w.user_id in editable %}
+        <form method="post" action="{% url 'hr:work_status' w.id %}">
+          {% csrf_token %}
+          <select name="status">
+            {% for s in statuses %}
+              <option {% if s == w.status|default:"Pending" %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+          <input name="remark" placeholder="Remark (optional)" value="{{ w.remark|default:'' }}">
+          <button class="s" type="submit">Update</button>
+        </form>
+      {% endif %}
+
+      {% if hr_user.role == 'admin' %}
+        <a class="s lnk" href="{% url 'hr:work_edit' w.id %}">Edit</a>
+      {% endif %}
+      {% if hr_user.role == 'admin' or w.created_by_id == hr_user.id %}
+        <form method="post" action="{% url 'hr:work_delete' w.id %}" class="inl" onsubmit="return confirm('Delete this work?')">
+          {% csrf_token %}
+          <button class="s" type="submit" style="background:#e04b4b">Delete</button>
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p>No work yet.</p>
+  {% endfor %}
+{% endblock %}

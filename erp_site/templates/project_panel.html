@@ -1,0 +1,65 @@
+{# Pop-up content for ONE project. Loaded by projects.html from /projects/<id>/panel (no menu/layout here). #}
+{% load hr_filters %}
+<button type="button" class="s dclose" onclick="this.closest('dialog').close()">Close</button>
+<h3>{{ p.name }} <span class="tag">{{ p.status }}</span></h3>
+<p class="note2">
+  Location: <b>{{ p.location|default:"-" }}</b> ·
+  Group: <b>{{ p.grp.name|default:"-" }}</b> ·
+  {% if p.start_date %}{{ p.start_date|dmy }}{% else %}-{% endif %} to {% if p.end_date %}{{ p.end_date|dmy }}{% else %}-{% endif %} ·
+  Progress: <b>{% if p.progress is not None %}{{ p.progress }}%{% else %}-{% endif %}</b> ·
+  Tasks done {{ p.done }}/{{ p.total }}
+</p>
+
+{% if p.description %}
+  <p>{{ p.description }}</p>
+{% endif %}
+
+{% if can_status %}
+  <form method="post" action="{% url 'hr:project_status' p.id %}" class="inl">
+    {% csrf_token %}
+    <select name="status">
+      {% for s in pstatus %}
+        <option {% if s == p.status %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <button class="s" type="submit">Save status</button>
+  </form>
+{% endif %}
+
+{% if hr_user.role == 'admin' %}
+  <a class="s lnk" href="{% url 'hr:project_edit' p.id %}">Edit</a>
+  <form method="post" action="{% url 'hr:project_delete' p.id %}" class="inl" onsubmit="return confirm('Delete this project and its updates?')">
+    {% csrf_token %}
+    <button class="s" type="submit" style="background:#e04b4b">Delete</button>
+  </form>
+{% endif %}
+
+{% if can_post %}
+  <h4>Send update to admin &amp; group leader</h4>
+  <form method="post" action="{% url 'hr:project_update' p.id %}">
+    {% csrf_token %}
+    <textarea name="body" rows="3" maxlength="1000" required placeholder="Kya kaam hua, kya baaki hai, koi dikkat?"></textarea>
+    <input type="number" name="progress" min="0" max="100" placeholder="Progress % (optional)">
+    <button type="submit">Send update</button>
+  </form>
+{% endif %}
+
+<h4>{% if see_all %}All updates{% else %}Your updates{% endif %}</h4>
+{% for u in ups %}
+  <div class="upd">
+    <b>{{ u.user.name }}</b>
+    <span class="note2">{{ u.created }}</span>
+    {% if u.progress is not None %}
+      <span class="tag">{{ u.progress }}%</span>
+    {% endif %}
+    <p>{{ u.body }}</p>
+    {% if hr_user.role == 'admin' %}
+      <form method="post" action="{% url 'hr:project_update_delete' u.id %}" class="inl" onsubmit="return confirm('Delete this update?')">
+        {% csrf_token %}
+        <button class="s" type="submit" style="background:#e04b4b">Delete</button>
+      </form>
+    {% endif %}
+  </div>
+{% empty %}
+  <p class="note2">No updates yet.</p>
+{% endfor %}

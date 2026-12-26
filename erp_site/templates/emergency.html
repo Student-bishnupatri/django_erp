@@ -1,0 +1,51 @@
+{# SOS page: employee sends alert (location auto-filled), admin resolves. #}
+{% extends "base.html" %}
+{% block body %}
+  {% if hr_user.role != 'admin' %}
+    <form method="post" class="card" id="sosf">
+      <h3>Emergency alert</h3>
+      {% csrf_token %}
+      <input type="hidden" name="latitude">
+      <input type="hidden" name="longitude">
+      <textarea name="message" rows="2" placeholder="What happened? (optional)"></textarea>
+      <button type="submit" style="background:#e04b4b;width:100%">Send emergency alert</button>
+      <p class="note2">Your location is sent with the alert if allowed.</p>
+    </form>
+    <script>
+      const f = document.getElementById('sosf');
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          p => {
+            f.latitude.value = p.coords.latitude;
+            f.longitude.value = p.coords.longitude;
+          },
+          () => {}
+        );
+      }
+    </script>
+  {% endif %}
+
+  {% for e in rows %}
+    <div class="card">
+      <b>{{ e.user.name }}</b> · {{ e.created }} · <b class="{% if e.status == 'Open' %}a{% else %}ok{% endif %}">{{ e.status }}</b>
+      <p>{{ e.message }}</p>
+      {% if e.lat %}
+        <a href="https://www.google.com/maps?q={{ e.lat }},{{ e.lon }}" target="_blank">View location</a>
+      {% endif %}
+      {% if hr_user.role == 'admin' and e.status == 'Open' %}
+        <form method="post" action="{% url 'hr:emergency_resolve' e.id %}" class="inl">
+          {% csrf_token %}
+          <button class="s" type="submit">Mark resolved</button>
+        </form>
+      {% endif %}
+      {% if hr_user.role == 'admin' %}
+        <form method="post" action="{% url 'hr:emergency_delete' e.id %}" class="inl" onsubmit="return confirm('Delete this alert?')">
+          {% csrf_token %}
+          <button class="s" type="submit" style="background:#e04b4b">Delete</button>
+        </form>
+      {% endif %}
+    </div>
+  {% empty %}
+    <p>No alerts.</p>
+  {% endfor %}
+{% endblock %}

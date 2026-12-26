@@ -1,0 +1,144 @@
+{# View Attendance: monthly colour calendar. Employee = own data. Admin = summary table of all employees, click one for the calendar. #}
+{% extends "base.html" %}
+{% load hr_filters %}
+{% block body %}
+  <style>
+    .t-paid_leave { background: #e0f2fe; color: #0369a1; }
+    .day.st-paid_leave { background: #bae6fd; color: #0c4a6e; border-color: #38bdf8; }
+  </style>
+
+  <form method="get" class="card filter">
+    <b>Attendance for</b>
+    <a class="s lnk" href="{% url 'hr:calendar' %}?month={{ prev }}{% if sel and hr_user.role == 'admin' %}&emp={{ sel.id }}{% endif %}">&lt;</a>
+    <input type="month" name="month" value="{{ month }}" onchange="this.form.submit()">
+    <a class="s lnk" href="{% url 'hr:calendar' %}?month={{ nxt }}{% if sel and hr_user.role == 'admin' %}&emp={{ sel.id }}{% endif %}">&gt;</a>
+    {% if hr_user.role == 'admin' %}
+      <select name="emp" onchange="this.form.submit()">
+        <option value="">All employees</option>
+        {% for u in users %}
+          <option value="{{ u.id }}" {% if sel and sel.id == u.id %}selected{% endif %}>{{ u.name }}</option>
+        {% endfor %}
+      </select>
+    {% endif %}
+  </form>
+
+  {% if sel %}
+    <h3>{{ sel.name }} · {{ month_name }}</h3>
+    <div class="tiles">
+      <div class="tile t-present"><span>Present</span><b>{{ counts.present }}</b></div>
+      <div class="tile t-absent"><span>Absent</span><b>{{ counts.absent }}</b></div>
+      <div class="tile t-half"><span>Half day</span><b>{{ counts.half }}</b></div>
+      <div class="tile t-paid_leave"><span>Paid leave</span><b>{{ counts.paid_leave }}</b></div>
+      <div class="tile t-off"><span>Week Off</span><b>{{ counts.off }}</b></div>
+    </div>
+
+    <div class="card">
+      <div class="cal">
+        <div class="wd">Sun</div>
+        <div class="wd">Mon</div>
+        <div class="wd">Tue</div>
+        <div class="wd">Wed</div>
+        <div class="wd">Thu</div>
+        <div class="wd">Fri</div>
+        <div class="wd">Sat</div>
+
+        {% for c in cells %}
+          {% if c.st == 'blank' %}
+            <span></span>
+          {% else %}
+            {% with r=c.rec %}
+              <button type="button"
+                      class="day st-{{ c.st }}{% if c.today %} today{% endif %}"
+                      data-date="{{ c.iso|dmy }}"
+                      data-st="{{ c.st }}"
+                      data-status="{{ c.label }}{% if c.leave %} (leave approved){% endif %}{% if c.comp_off %} (+1 PL earned){% endif %}"
+                      data-in="{% if r %}{{ r.check_in|default:'' }}{% endif %}"
+                      data-out="{% if r and r.check_out %}{{ r.check_out }}{% endif %}"
+                      data-ins="{% if r and r.in_selfie %}{{ r.in_selfie }}{% endif %}"
+                      data-outs="{% if r and r.out_selfie %}{{ r.out_selfie }}{% endif %}"
+                      data-ina="{% if r and r.in_address %}{{ r.in_address }}{% endif %}"
+                      data-outa="{% if r and r.out_address %}{{ r.out_address }}{% endif %}"
+                      data-inl="{% if r and r.in_lat %}{{ r.in_lat }},{{ r.in_lon }}{% endif %}"
+                      data-outl="{% if r and r.out_lat %}{{ r.out_lat }},{{ r.out_lon }}{% endif %}">
+                {{ c.d|stringformat:"02d" }}{% if c.st == 'paid_leave' %}<small>PL</small>{% elif c.leave %}<small>L</small>{% elif c.comp_off %}<small>+1</small>{% endif %}
+              </button>
+            {% endwith %}
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card" id="dayinfo">
+      <span class="note2">Kisi bhi date par tap karo: time, selfie aur location dikhega.</span>
+    </div>
+
+    <script>
+      const info = document.getElementById('dayinfo');
+      function add(p, t, href) {
+        const a = document.createElement(href ? 'a' : 'span');
+        a.textContent = t;
+        if (href) {
+          a.href = href;
+          a.target = '_blank';
+        }
+        p.append(a, ' ');
+      }
+      document.querySelectorAll('.day').forEach(b => b.onclick = () => {
+        const d = b.dataset;
+        info.textContent = '';
+        const h = document.createElement('b');
+        h.textContent = d.date + ' · ' + d.status;
+        info.append(h, document.createElement('br'));
+        if (d.st === 'paid_leave') {
+          add(info, 'Paid leave marked for this day.');
+        } else if (d.in) {
+          add(info, 'In ' + d.in + '  Out ' + (d.out || '-') + '  ');
+          if (d.ins) add(info, '[In selfie]', '/selfie/' + d.ins);
+          if (d.outs) add(info, '[Out selfie]', '/selfie/' + d.outs);
+          if (d.ina) {
+            info.append(document.createElement('br'));
+            add(info, 'In location: ' + d.ina);
+          } else if (d.inl) {
+            add(info, '[In location]', 'https://www.google.com/maps?q=' + d.inl);
+          }
+          if (d.outa) {
+            info.append(document.createElement('br'));
+            add(info, 'Out location: ' + d.outa);
+          } else if (d.outl) {
+            add(info, '[Out location]', 'https://www.google.com/maps?q=' + d.outl);
+          }
+        } else {
+          add(info, 'No punch this day.');
+        }
+      });
+    </script>
+    <p class="note2">Green = Present · Red = Absent · Amber = Half day · Blue = Paid leave · Grey = Week off · Light grey = no data yet</p>
+  {% else %}
+    <div class="card wrap">
+      <table>
+        <tr>
+          <th>Employee</th>
+          <th>Present</th>
+          <th>Absent</th>
+          <th>Half day</th>
+          <th>Paid leave</th>
+          <th>Week off</th>
+          <th></th>
+        </tr>
+        {% for u, c in rows %}
+          <tr>
+            <td>{{ u.name }}</td>
+            <td class="ok">{{ c.present }}</td>
+            <td class="a">{{ c.absent }}</td>
+            <td class="pend">{{ c.half }}</td>
+            <td>{{ c.paid_leave }}</td>
+            <td>{{ c.off }}</td>
+            <td><a class="s lnk" href="{% url 'hr:calendar' %}?month={{ month }}&emp={{ u.id }}">Calendar</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7">No employees yet.</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+  {% endif %}
+{% endblock %}

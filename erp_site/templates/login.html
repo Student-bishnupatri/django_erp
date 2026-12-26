@@ -1,0 +1,13 @@
+{# Login page (employee ID + password). #}
+{% extends "base.html" %}
+{% block body %}
+  <form method="post" class="card login">
+    <h2>Sign in</h2>
+    {% csrf_token %}
+    <label>Employee ID</label>
+    <input name="emp_code" required autocapitalize="off">
+    <label>Password</label>
+    <input name="password" type="password" required>
+    <button type="submit">Login</button>
+  </form>
+{% endblock %}

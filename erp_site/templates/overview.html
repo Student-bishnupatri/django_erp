@@ -1,0 +1,32 @@
+{# ADMIN home dashboard: counts + leave balance table. #}
+{% extends "base.html" %}
+{% block body %}
+  <div class="grid">
+    <div class="stat"><b>{{ n }}</b>Employees</div>
+    <div class="stat"><b>{{ p }}</b>Present today</div>
+    <div class="stat"><b>{{ pend }}</b>Pending leaves</div>
+    <div class="stat"><b>{{ sos }}</b>Open SOS</div>
+    <div class="stat"><b>{{ st.proj }}</b>Ongoing projects</div>
+    <div class="stat"><b>{{ st.wp }}</b>Work in progress</div>
+    <div class="stat"><b>{{ st.wd }}</b>Work completed</div>
+  </div>
+  <div class="card wrap">
+    <h3>Leave used this year (of {{ allow }})</h3>
+    <table>
+      <tr>
+        <th>Name</th>
+        <th>Dept</th>
+        <th>Used</th>
+        <th>Left</th>
+      </tr>
+      {% for r in rows %}
+        <tr>
+          <td>{{ r.name }}</td>
+          <td>{{ r.dept }}</td>
+          <td>{{ r.used }}</td>
+          <td>{{ allow|add:"-"|add:r.used }}</td>
+        </tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endblock %}

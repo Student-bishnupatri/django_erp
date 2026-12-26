@@ -1,0 +1,63 @@
+{# ADMIN: add employees, deactivate/activate, reset password. #}
+{% extends "base.html" %}
+{% block body %}
+  <form method="post" class="card">
+    <h3>Add employee</h3>
+    {% csrf_token %}
+    <input name="name" placeholder="Full name" required>
+    <input name="emp_code" placeholder="Employee ID" required>
+    <input name="dept" placeholder="Department">
+    <input name="designation" placeholder="Designation">
+    <input name="phone" placeholder="Phone">
+    <input type="password" name="password" placeholder="Temporary password (8+)" required>
+    <button type="submit">Add</button>
+  </form>
+
+  <div class="card wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Dept</th>
+          <th>Designation</th>
+          <th>Phone</th>
+          <th>Role</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in rows %}
+          <tr>
+            <td>{{ u.emp_code }}</td>
+            <td>{{ u.name }}</td>
+            <td>{{ u.dept }}</td>
+            <td>{{ u.designation|default:"" }}</td>
+            <td>{{ u.phone|default:"" }}</td>
+            <td>{{ u.role }}{% if not u.active %} (inactive){% endif %}</td>
+            <td>
+              {% if hr_user and u.id != hr_user.id %}
+                <form method="post" action="{% url 'hr:employee_act' u.id u.active|yesno:'deactivate,activate' %}" class="inl">
+                  {% csrf_token %}
+                  <button class="s" type="submit">{% if u.active %}Deactivate{% else %}Activate{% endif %}</button>
+                </form>
+                <form method="post" action="{% url 'hr:employee_act' u.id 'reset' %}" class="inl">
+                  {% csrf_token %}
+                  <input type="password" name="password" placeholder="new pass" class="mini">
+                  <button class="s" type="submit">Reset</button>
+                </form>
+              {% endif %}
+              <a class="s lnk" href="{% url 'hr:employee_edit' u.id %}">Edit</a>
+              {% if hr_user and u.id != hr_user.id %}
+                <form method="post" action="{% url 'hr:employee_delete' u.id %}" class="inl" onsubmit="return confirm('Delete this employee permanently?')">
+                  {% csrf_token %}
+                  <button class="s" type="submit" style="background:#e04b4b">Delete</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

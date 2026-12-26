@@ -1,0 +1,23 @@
+{# Own profile + change password. #}
+{% extends "base.html" %}
+{% block body %}
+  <div class="card">
+    <h3>{{ hr_user.name }}</h3>
+    <p>
+      ID: {{ hr_user.emp_code }}<br>
+      Role: {{ hr_user.role }}<br>
+      Dept: {{ hr_user.dept }}<br>
+      Designation: {{ hr_user.designation|default:"-" }}<br>
+      Phone: {{ hr_user.phone|default:"-" }}<br>
+      Joined: {{ hr_user.created|date:"Y-m-d" }}<br>
+      Groups: {% for g in gl %}{{ g.name }}{% if not forloop.last %}, {% endif %}{% empty %}-{% endfor %}
+    </p>
+  </div>
+  <form method="post" class="card">
+    <h3>Change password</h3>
+    {% csrf_token %}
+    <input name="old" type="password" placeholder="Current password" required>
+    <input name="new" type="password" placeholder="New password (8+)" required>
+    <button type="submit">Update</button>
+  </form>
+{% endblock %}

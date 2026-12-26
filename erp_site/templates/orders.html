@@ -1,0 +1,100 @@
+{# Purchase orders table (S.No, PO No/Date, Customer, Delivery Date, Item, Status, Remarks). Admin adds/edits; everyone updates status + remark. #}
+{% extends "base.html" %}
+{% load hr_filters %}
+{% block body %}
+  <h2>Purchase Orders</h2>
+
+  {% if hr_user.role == 'admin' %}
+    <details class="card">
+      <summary><b>+ Add order</b></summary>
+      <form method="post">
+        {% csrf_token %}
+        <div class="row2">
+          <input name="po_no" placeholder="PO No." required>
+          <input type="date" name="po_date" value="{{ today }}">
+        </div>
+        <input name="customer" placeholder="Customer name" required>
+        <label>Delivery date</label>
+        <input type="date" name="delivery_date">
+        <input name="item_no" placeholder="Item No.">
+        <textarea name="item_details" rows="2" placeholder="Item details"></textarea>
+        <button type="submit">Add order</button>
+      </form>
+    </details>
+  {% endif %}
+
+  <form method="get" class="card filter">
+    <input name="q" placeholder="Search PO, customer, item" value="{{ qtext }}">
+    <select name="status">
+      <option value="">All status</option>
+      {% for s in statuses %}
+        <option {% if s == st %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <button class="s" type="submit">Search</button>
+    <span class="note2">{{ rows|length }} order(s)</span>
+  </form>
+
+  <div class="card wrap">
+    <table class="orders">
+      <tr>
+        <th>S.No.</th>
+        <th>PO No. / Date</th>
+        <th>Customer Name</th>
+        <th>Delivery Date</th>
+        <th>Item No. / Details</th>
+        <th>Status</th>
+        <th>Remarks</th>
+        <th></th>
+      </tr>
+      {% for o in rows %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>
+            <b>{{ o.po_no }}</b><br>
+            <span class="note2">{{ o.po_date|dmy }}</span>
+          </td>
+          <td>{{ o.customer }}</td>
+          <td class="{% if o.delivery_date and o.delivery_date < today and o.status != 'Delivered' and o.status != 'Cancelled' %}od{% endif %}">
+            {{ o.delivery_date|dmy }}
+            {% if o.delivery_date and o.delivery_date < today and o.status != 'Delivered' and o.status != 'Cancelled' %}
+              <br><span class="note2 od">Overdue</span>
+            {% endif %}
+          </td>
+          <td class="wrapt">
+            <b>{{ o.item_no|default:"" }}</b><br>
+            {{ o.item_details|default:"" }}
+          </td>
+          <td>
+            <select name="status" form="u{{ o.id }}" class="st-{{ o.status|cut:' ' }}">
+              {% for s in statuses %}
+                <option {% if s == o.status %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+          </td>
+          <td class="wrapt">
+            <input name="remark" form="u{{ o.id }}" value="{{ o.remark|default:'' }}" placeholder="Remark">
+            {% if o.updated_by %}
+              <span class="note2">by {{ o.updated_by.name }} {{ o.updated_at|default:""|slice:":16" }}</span>
+            {% endif %}
+          </td>
+          <td>
+            <form id="u{{ o.id }}" method="post" action="{% url 'hr:order_update' o.id %}" class="inl">
+              {% csrf_token %}
+              <button class="s" type="submit">Save</button>
+            </form>
+            {% if hr_user.role == 'admin' %}
+              <a href="{% url 'hr:order_edit' o.id %}" class="s lnk">Edit</a>
+              <form method="post" action="{% url 'hr:order_delete' o.id %}" class="inl" onsubmit="return confirm('Delete this order?')">
+                {% csrf_token %}
+                <button class="s" type="submit" style="background:#e04b4b">Delete</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="8">No orders yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endblock %}

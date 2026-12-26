@@ -1,0 +1,14 @@
+{# ADMIN inbox: list of employees with unread counts. #}
+{% extends "base.html" %}
+{% block body %}
+  <h2>Employee messages</h2>
+  {% for r in rows %}
+    <a class="card chatrow" href="{% url 'hr:chat_thread' r.id %}">
+      <b>{{ r.name }}</b>
+      {% if r.unread %}<span class="badge">{{ r.unread }} new</span>{% endif %}<br>
+      <span class="note2">{{ r.last|default:"No messages yet"|slice:":80" }} {{ r.lastat|default:""|slice:":16" }}</span>
+    </a>
+  {% empty %}
+    <p>No employees yet.</p>
+  {% endfor %}
+{% endblock %}

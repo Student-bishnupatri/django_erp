@@ -1,6 +1,11 @@
 from datetime import date, datetime
+import time
+import requests
 
 from hr.models import Attendance
+
+_GEOCODE_CACHE: dict[tuple[float, float], tuple[float, str]] = {}
+_GEOCODE_TTL_SECONDS = 3600
 
 
 def today() -> str:
@@ -30,8 +35,49 @@ def field(name, label, type="text", value="", options=None, required=False) -> d
     }
 
 
+def reverse_geocode(lat, lon) -> str:
+    """Convert latitude/longitude to a readable street address."""
+    if lat is None or lon is None:
+        return ""
+    try:
+        lat_f = round(float(lat), 5)
+        lon_f = round(float(lon), 5)
+    except (TypeError, ValueError):
+        return ""
+
+    key = (lat_f, lon_f)
+    now = time.time()
+    cached = _GEOCODE_CACHE.get(key)
+    if cached and (now - cached[0]) < _GEOCODE_TTL_SECONDS:
+        return cached[1]
+
+    address = ""
+    try:
+        resp = requests.get(
+            "https://nominatim.openstreetmap.org/reverse",
+            params={
+                "lat": lat_f,
+                "lon": lon_f,
+                "format": "json",
+                "addressdetails": 1,
+                "zoom": 18,
+            },
+            headers={"User-Agent": "EnigmaERP/1.0 (attendance-geocoder)"},
+            timeout=5,
+        )
+        if resp.status_code == 200:
+            data = resp.json() or {}
+            address = (data.get("display_name") or "").strip()[:500]
+    except Exception:
+        address = ""
+
+    result = address or f"{lat_f}, {lon_f}"
+    _GEOCODE_CACHE[key] = (now, result)
+    return result
+
+
 def get_paid_leave_balance(user, as_of: date | None = None) -> int:
-    """2 paid leaves/month (carry-forward) + 1 comp-off per Sunday worked."""
+    """2 paid leaves/month (carry-forward) + 1 comp-off per Sunday/holiday worked."""
     ref_date = as_of or date.today()
     start = user.created.date() if getattr(user, "created", None) else ref_date
 

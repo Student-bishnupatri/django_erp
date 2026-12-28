@@ -1,5 +1,6 @@
 from django.urls import path
 
+
 from hr import (
     views_attendance,
     views_attendance_calendar,
@@ -15,6 +16,7 @@ from hr import (
     views_orders,
     views_projects,
     views_works,
+    views_holidays,
 )
 
 app_name = "hr"
@@ -77,10 +79,8 @@ urlpatterns = [
     # Expenses & bills
     path("expenses", views_expenses.expenses_view, name="expenses"),
     path("bill/<str:name>", views_expenses.bill_view, name="bill"),
-    path("expenses/<int:eid>/paid", views_expenses.expense_paid_view, name="expense_paid"),
-    path("expenses/<int:eid>/delete", views_expenses.expense_delete_view, name="expense_delete"),
-    path("expenses/<int:eid>/edit", views_expenses.expense_edit_view, name="expense_edit"),
-    path("expenses/<int:eid>/paid", views_expenses.expense_paid_view, name="expense_paid"),
+    path("expenses/pay/<str:ym>", views_expenses.expense_month_paid_view, name="expense_month_paid"),
+    
     # Chat
     path("chat", views_chat.chat_view, name="chat"),
     path("chat/<int:eid>", views_chat.chat_thread_view, name="chat_thread"),
@@ -88,5 +88,8 @@ urlpatterns = [
     path("emergency", views_emergency.emergency_view, name="emergency"),
     path("emergency/<int:eid>/resolve", views_emergency.sos_resolve_view, name="sos_resolve"),
     path("emergency/<int:eid>/delete", views_emergency.sos_delete_view, name="sos_delete"),
+    # Holiday lists
+    path("holidays", views_holidays.holidays_view, name="holidays"),
+    path("holidays/add", views_holidays.holiday_add_view, name="holiday_add"),
 ]
 

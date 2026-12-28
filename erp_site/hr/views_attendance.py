@@ -23,6 +23,8 @@ try:
 except ImportError:
     _external_reverse_geocode = None
 
+_COORD_ONLY_RE = re.compile(r"^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$")
+
 
 def _uploads_dir() -> str:
     return str(getattr(settings, "UPLOAD_DIR", settings.BASE_DIR / "uploads"))
@@ -30,35 +32,43 @@ def _uploads_dir() -> str:
 
 def _reverse_geocode_safe(lat: float, lon: float) -> str:
     if _external_reverse_geocode is not None:
-        addr = _external_reverse_geocode(lat, lon)
-        if addr:
-            return addr
+        try:
+            addr = (_external_reverse_geocode(lat, lon) or "").strip()
+            if addr and not _COORD_ONLY_RE.match(addr):
+                return addr[:500]
+        except Exception as exc:
+            print(f"[geo] hr.geo error: {exc}")
 
-    key = f"geo:{round(lat, 4)}:{round(lon, 4)}"
+    key = f"geo:v4:{round(lat, 5)}:{round(lon, 5)}"
     cached = cache.get(key)
-    if cached:
-        return cached
+    if cached and not _COORD_ONLY_RE.match(str(cached)):
+        return str(cached)
 
-    params = urlencode(
-        {
-            "lat": lat,
-            "lon": lon,
-            "format": "jsonv2",
-            "zoom": 18,
-            "addressdetails": 1,
-        }
-    )
-    url = f"https://nominatim.openstreetmap.org/reverse?{params}"
-    req = Request(url, headers={"User-Agent": "DjangoERP/1.0"})
     try:
-        with urlopen(req, timeout=5) as resp:
+        bdc_params = urlencode(
+            {
+                "latitude": round(lat, 6),
+                "longitude": round(lon, 6),
+                "localityLanguage": "en",
+            }
+        )
+        bdc_req = Request(
+            f"https://api.bigdatacloud.net/data/reverse-geocode-client?{bdc_params}"
+        )
+        with urlopen(bdc_req, timeout=6) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            addr = data.get("display_name")
-            if addr:
-                cache.set(key, addr, timeout=60 * 60 * 24 * 30)
+            parts = [
+                data.get("locality") or data.get("city"),
+                data.get("principalSubdivision") or "",
+                data.get("postcode"),
+                data.get("countryName"),
+            ]
+            addr = ", ".join([str(p).strip() for p in parts if p and str(p).strip()])[:500]
+            if addr and not _COORD_ONLY_RE.match(addr):
+                cache.set(key, addr, timeout=60 * 60 * 24 * 7)
                 return addr
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"[geo] bigdatacloud error: {exc}")
 
     return f"{lat:.5f}, {lon:.5f}"
 
@@ -141,7 +151,7 @@ def attendance_view(request):
 @login_required
 @require_POST
 def mark_view(request, act: str):
-    """Punch In / Punch Out / Paid Leave. Saves readable address text and Sunday comp-off."""
+    """Punch In / Punch Out / Paid Leave. Saves readable address text and holiday/Sunday comp-off."""
     current_user = get_current_user(request)
     if isadmin(request):
         return HttpResponseBadRequest("Invalid attendance action")
@@ -211,10 +221,20 @@ def mark_view(request, act: str):
                 "in_address": address,
             },
         )
+        if not created and (not att.in_address or _COORD_ONLY_RE.match(att.in_address)):
+            att.in_lat = lat
+            att.in_lon = lon
+            att.in_address = address
+            if not att.check_in:
+                att.check_in = now
+            if not att.in_selfie:
+                att.in_selfie = filename
+            att.save()
+
         if created and att.comp_off_earned:
             messages.success(
                 request,
-                "Sunday attendance saved! +1 Paid Leave added to your balance.",
+                "Holiday/Sunday attendance saved! +1 Paid Leave added to your balance.",
             )
         else:
             messages.success(request, "Attendance saved")

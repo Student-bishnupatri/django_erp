@@ -120,13 +120,27 @@ class Project(models.Model):
         return self.name
 
 
+class Holiday(models.Model):
+    day = models.CharField(max_length=32, unique=True)  # YYYY-MM-DD
+    name = models.CharField(max_length=160)
+    is_optional = models.BooleanField(default=False)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "holidays"
+        ordering = ["day"]
+
+    def __str__(self) -> str:
+        return f"{self.day} - {self.name}"
+
+
 class Attendance(models.Model):
     class Status(models.TextChoices):
         PRESENT = "Present", "Present"
         ABSENT = "Absent", "Absent"
         HALF_DAY = "Half Day", "Half Day"
         PAID_LEAVE = "Paid Leave", "Paid Leave"
-        WEEK_OFF = "Week Off", "Week Off"
+        HOLIDAY = "Holiday", "Holiday"
 
     user = models.ForeignKey(
         User,
@@ -140,13 +154,13 @@ class Attendance(models.Model):
         choices=Status.choices,
         default=Status.PRESENT,
     )
-    is_week_off = models.BooleanField(
+    is_holiday = models.BooleanField(
         default=False,
-        help_text="True when the attendance day falls on a Sunday (week off).",
+        help_text="True when the date is a Sunday or listed in the Holiday table.",
     )
     comp_off_earned = models.BooleanField(
         default=False,
-        help_text="True when the employee worked on a Sunday and earned +1 Paid Leave.",
+        help_text="True when the employee worked on a Sunday or holiday and earned +1 Paid Leave.",
     )
     check_in = models.CharField(max_length=64, blank=True, null=True)
     check_out = models.CharField(max_length=64, blank=True, null=True)
@@ -169,15 +183,21 @@ class Attendance(models.Model):
         ]
 
     def save(self, *args, **kwargs):
-        # Parse `day` (expected YYYY-MM-DD) to detect Sunday (weekday() == 6)
+        day_str = str(self.day)[:10]
         try:
-            d = date.fromisoformat(str(self.day)[:10])
-            self.is_week_off = d.weekday() == 6
+            d = date.fromisoformat(day_str)
+            is_sunday = d.weekday() == 6
         except (ValueError, TypeError):
-            self.is_week_off = False
+            is_sunday = False
 
-        # Working on Sunday earns +1 Paid Leave (comp-off)
-        self.comp_off_earned = self.is_week_off and self.status in (
+        is_company_holiday = (
+            bool(day_str)
+            and Holiday.objects.filter(day=day_str).exists()
+        )
+        self.is_holiday = is_sunday or is_company_holiday
+
+        # Working on a Sunday or company holiday earns +1 Paid Leave (comp-off)
+        self.comp_off_earned = self.is_holiday and self.status in (
             self.Status.PRESENT,
             self.Status.HALF_DAY,
         )
@@ -357,6 +377,30 @@ class Expense(models.Model):
         db_table = "expenses"
 
 
+class ExpensePayout(models.Model):
+    month = models.CharField(max_length=7)  # e.g. "2026-12"
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        blank=True,
+        null=True,
+        related_name="expense_payouts",
+        db_column="user_id",
+    )
+    is_paid = models.BooleanField(default=False)
+    paid_at = models.CharField(max_length=64, blank=True, null=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "expense_payouts"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["month", "user"],
+                name="expense_payouts_month_user_uniq",
+            )
+        ]
+
+
 class ProjectUpdate(models.Model):
     project = models.ForeignKey(
         Project,
@@ -376,4 +420,3 @@ class ProjectUpdate(models.Model):
 
     class Meta:
         db_table = "project_updates"
-

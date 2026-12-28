@@ -9,9 +9,10 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from hr.models import Expense, User
+from hr.models import Expense, ExpensePayout, User
 from hr.security import admin_required, get_current_user, isadmin, login_required
 
 
@@ -56,21 +57,54 @@ def _render_expenses_page(request, form=None):
     rows = list(qs.order_by("-spent_at"))
 
     sums = {mn: [0.0, 0] for mn in months}
+    unpaid_sums = {mn: 0.0 for mn in months}
     per_emp = {}
     for r in rows:
         ym = (r.spent_at or "")[:7]
+        amt_val = float(r.amount)
         if ym in sums:
-            sums[ym][0] += float(r.amount)
+            sums[ym][0] += amt_val
             sums[ym][1] += 1
+            if not r.is_paid:
+                unpaid_sums[ym] += amt_val
         if ym == months[0]:
             emp_name = r.user.name
-            per_emp[emp_name] = per_emp.get(emp_name, 0.0) + float(r.amount)
+            per_emp[emp_name] = per_emp.get(emp_name, 0.0) + amt_val
 
-    totals = [
-        (date(int(mn[:4]), int(mn[5:7]), 1).strftime("%B %Y"), sums[mn][0], sums[mn][1])
-        for mn in months
-    ]
-    grand = sum(t[1] for t in totals)
+    selected_user = (
+        User.objects.filter(id=int(emp), active=True).first()
+        if (admin_user and emp.isdigit())
+        else None
+    )
+    payout_user = selected_user if admin_user else current_user
+
+    user_payouts = {
+        p.month: p
+        for p in ExpensePayout.objects.filter(month__in=months, user=payout_user)
+    }
+    all_payouts = {
+        p.month: p
+        for p in ExpensePayout.objects.filter(month__in=months, user__isnull=True)
+    }
+
+    totals = []
+    for mn in months:
+        p = user_payouts.get(mn) or (all_payouts.get(mn) if not admin_user else None)
+        is_paid = bool(p and p.is_paid)
+        remaining = 0.0 if is_paid else unpaid_sums[mn]
+        totals.append(
+            {
+                "ym": mn,
+                "label": date(int(mn[:4]), int(mn[5:7]), 1).strftime("%B %Y"),
+                "total": sums[mn][0],
+                "remaining": remaining,
+                "count": sums[mn][1],
+                "is_paid": is_paid,
+                "paid_at": p.paid_at if p else "",
+            }
+        )
+
+    grand = sum(t["remaining"] for t in totals)
 
     emps = (
         list(User.objects.filter(active=True).order_by("name").values("id", "name"))
@@ -178,17 +212,36 @@ def bill_view(request, name: str):
 
 @admin_required
 @require_POST
-def expense_paid_view(request, eid: int):
-    """ADMIN: mark an expense as paid once; once paid, it stays locked."""
-    expense = get_object_or_404(Expense, id=eid)
-    if expense.is_paid:
-        messages.info(request, "This expense is already marked as Paid.")
+def expense_month_paid_view(request, ym: str):
+    """ADMIN: mark a month's expenses as paid once; once paid, it stays locked."""
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", ym):
+        messages.error(request, "Invalid month.")
+        return redirect("hr:expenses")
+
+    emp_id = request.POST.get("emp", "")
+    selected_user = (
+        User.objects.filter(id=int(emp_id), active=True).first()
+        if emp_id.isdigit()
+        else None
+    )
+
+    payout, _ = ExpensePayout.objects.get_or_create(month=ym, user=selected_user)
+    if payout.is_paid:
+        messages.info(request, f"{ym} is already marked as Paid.")
     else:
-        expense.is_paid = True
-        expense.paid_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        expense.save(update_fields=["is_paid", "paid_at"])
-        messages.success(request, "Expense marked as Paid.")
-    return redirect("hr:expenses")
+        payout.is_paid = True
+        payout.paid_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        payout.save(update_fields=["is_paid", "paid_at"])
+        Expense.objects.filter(
+            spent_at__startswith=f"{ym}-",
+            **({"user": selected_user} if selected_user else {}),
+        ).update(is_paid=True, paid_at=payout.paid_at)
+        messages.success(request, f"{ym} expenses marked as Paid.")
+
+    url = reverse("hr:expenses")
+    if selected_user:
+        return redirect(f"{url}?emp={selected_user.id}")
+    return redirect(url)
 
 
 @admin_required

@@ -2,6 +2,34 @@
 {% extends "base.html" %}
 {% load static %}
 {% block body %}
+  <style>
+    .loc-block {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .loc-block:last-child {
+      margin-bottom: 0;
+    }
+    .loc-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid #d1d5db;
+    }
+    .loc-meta {
+      font-size: 13px;
+      line-height: 1.35;
+    }
+    .loc-addr {
+      color: #4b5563;
+      word-break: break-word;
+    }
+  </style>
+
   {% if hr_user.role != 'admin' %}
     <div class="card">
       <h3>Today's notes</h3>
@@ -33,7 +61,7 @@
             <b class="ok">Paid Leave marked for today</b>
           {% else %}
             In {{ td.check_in|default:"-" }} · Out {{ td.check_out|default:"-" }}
-            {% if td.comp_off_earned %}<b class="ok">(Sunday +1 Paid Leave earned)</b>{% endif %}
+            {% if td.comp_off_earned %}<b class="ok">(Holiday/Sunday +1 Paid Leave earned)</b>{% endif %}
           {% endif %}
         {% else %}
           Not marked yet
@@ -59,6 +87,7 @@
           <input type="hidden" name="selfie" class="selfie-data">
           <input type="hidden" name="latitude">
           <input type="hidden" name="longitude">
+          <input type="hidden" name="address">
           <video class="camera-video" autoplay playsinline muted></video>
           <canvas class="camera-canvas" hidden></canvas>
           <img class="selfie-preview" hidden alt="selfie">
@@ -126,15 +155,48 @@
               {% if r.out_selfie %}<a href="{% url 'hr:selfie' r.out_selfie %}" target="_blank">Out</a>{% endif %}
             </td>
             <td>
-              {% if r.in_address %}
-                <div><strong>In:</strong> {{ r.in_address }}</div>
-              {% elif r.in_lat %}
-                <div><strong>In:</strong> {{ r.in_lat }}, {{ r.in_lon }}</div>
+              {% if r.check_in or r.in_address or r.in_lat %}
+                <div class="loc-block">
+                  {% if r.in_selfie %}
+                    <img src="{% url 'hr:selfie' r.in_selfie %}" alt="In selfie" class="loc-avatar">
+                  {% endif %}
+                  <div class="loc-meta">
+                    <div><strong>{{ r.check_in|default:"-" }}</strong> &bull; In</div>
+                    <div class="loc-addr">
+                      {% if r.in_address %}
+                        {{ r.in_address }}
+                      {% elif r.in_lat %}
+                        {{ r.in_lat }}, {{ r.in_lon }}
+                      {% else %}
+                        Location not available
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
               {% endif %}
-              {% if r.out_address %}
-                <div><strong>Out:</strong> {{ r.out_address }}</div>
-              {% elif r.out_lat %}
-                <div><strong>Out:</strong> {{ r.out_lat }}, {{ r.out_lon }}</div>
+
+              {% if r.check_out or r.out_address or r.out_lat %}
+                <div class="loc-block">
+                  {% if r.out_selfie %}
+                    <img src="{% url 'hr:selfie' r.out_selfie %}" alt="Out selfie" class="loc-avatar">
+                  {% endif %}
+                  <div class="loc-meta">
+                    <div><strong>{{ r.check_out|default:"-" }}</strong> &bull; Out</div>
+                    <div class="loc-addr">
+                      {% if r.out_address %}
+                        {{ r.out_address }}
+                      {% elif r.out_lat %}
+                        {{ r.out_lat }}, {{ r.out_lon }}
+                      {% else %}
+                        Location not available
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              {% endif %}
+
+              {% if not r.check_in and not r.check_out and not r.in_address and not r.out_address and not r.in_lat and not r.out_lat %}
+                <span class="note2">-</span>
               {% endif %}
             </td>
           </tr>

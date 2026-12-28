@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load hr_filters %}
+{% block body %}
+  <h2>Company Holidays</h2>
+
+  <form method="get" class="card filter">
+    <b>Year</b>
+    <select name="year" onchange="this.form.submit()">
+      <option value="2027" {% if year == "2027" %}selected{% endif %}>2027</option>
+      <option value="all" {% if year == "all" %}selected{% endif %}>All years</option>
+    </select>
+  </form>
+
+  {% if hr_user.role == 'admin' %}
+    <form method="post" action="{% url 'hr:holiday_add' %}" class="card">
+      <h3>Add / update holiday</h3>
+      {% csrf_token %}
+      <label>Date</label>
+      <input type="date" name="day" value="2027-01-01" required>
+      <label>Holiday name</label>
+      <input type="text" name="name" maxlength="160" required placeholder="e.g. Maha Shivaratri">
+      <button type="submit">Save holiday</button>
+    </form>
+  {% endif %}
+
+  <div class="card wrap">
+    <table>
+      <tr>
+        <th>Date</th>
+        <th>Holiday</th>
+      </tr>
+      {% for h in holidays %}
+        <tr>
+          <td><b>{{ h.day|dmy }}</b></td>
+          <td>{{ h.name }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="2">No holidays configured.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+{% endblock %}

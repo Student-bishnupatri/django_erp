@@ -11,6 +11,7 @@
       border-radius: 6px;
       cursor: pointer;
       font-weight: 600;
+      margin-left: 8px;
     }
     .btn-paid:hover {
       background: #15803d;
@@ -23,6 +24,13 @@
       padding: 4px 12px;
       border-radius: 6px;
       font-weight: 600;
+      margin-left: 8px;
+    }
+    .pay-right {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
     }
   </style>
 
@@ -63,7 +71,6 @@
         <th>Description</th>
         <th>Amount (Rs)</th>
         <th>Bill</th>
-        {% if hr_user.role == 'admin' %}<th>Status</th>{% endif %}
       </tr>
       {% for e in rows %}
         <tr>
@@ -81,37 +88,40 @@
               <span class="note2">no bill (up to Rs {{ limit }})</span>
             {% endif %}
           </td>
-          {% if hr_user.role == 'admin' %}
-            <td>
-              {% if e.is_paid %}
-                <span class="badge-paid">Paid</span>
-                {% if e.paid_at %}<br><span class="note2">{{ e.paid_at|slice:":16" }}</span>{% endif %}
-              {% else %}
-                <form method="post" action="{% url 'hr:expense_paid' e.id %}" class="inl">
-                  {% csrf_token %}
-                  <button class="btn-paid" type="submit">Paid</button>
-                </form>
-              {% endif %}
-            </td>
-          {% endif %}
         </tr>
       {% empty %}
-        <tr><td colspan="{% if hr_user.role == 'admin' %}6{% else %}5{% endif %}">No expenses in the last {{ months }} months.</td></tr>
+        <tr><td colspan="{% if hr_user.role == 'admin' %}5{% else %}4{% endif %}">No expenses in the last {{ months }} months.</td></tr>
       {% endfor %}
     </table>
   </div>
 
   <div class="card sumbox">
     <h3>Month totals (auto)</h3>
-    {% for label, total, n in totals %}
+    {% for t in totals %}
       <div class="sumrow">
-        <span>{{ label }} <span class="note2">({{ n }} entries)</span></span>
-        <b>Rs {{ total|floatformat:2 }}</b>
+        <span>{{ t.label }} <span class="note2">({{ t.count }} entries)</span></span>
+        <span class="pay-right">
+          <b>Rs {{ t.total|floatformat:2 }}</b>
+          {% if t.is_paid %}
+            <span class="badge-paid">Paid</span>
+            {% if t.paid_at %}<span class="note2">{{ t.paid_at|slice:":16" }}</span>{% endif %}
+          {% elif hr_user.role == 'admin' %}
+            <form method="post" action="{% url 'hr:expense_month_paid' t.ym %}" class="inl">
+              {% csrf_token %}
+              <input type="hidden" name="emp" value="{{ emp }}">
+              <button class="btn-paid" type="submit">Paid</button>
+            </form>
+          {% endif %}
+        </span>
       </div>
     {% endfor %}
     <div class="sumrow grand">
-      <span>Total of {{ months }} months</span>
-      <b>Rs {{ grand|floatformat:2 }}</b>
+      <span>Remaining due of {{ months }} months</span>
+      {% if grand == 0 %}
+        <b>Rs 0.00</b>
+      {% else %}
+        <b>Remaining: Rs {{ grand|floatformat:2 }}</b>
+      {% endif %}
     </div>
     {% if hr_user.role == 'admin' and per_emp %}
       <h4>This month by employee</h4>

@@ -1,45 +1,4 @@
-# from django.contrib import admin
-# from .models import (
-#     Attendance,
-#     Company,
-#     Emergency,
-#     Expense,
-#     Group,
-#     GroupMember,
-#     Leave,
-#     Message,
-#     Project,
-#     ProjectUpdate,
-#     PurchaseOrder,
-#     User,
-#     Work,
-# )
 
-
-# @admin.register(User)
-# class UserAdmin(admin.ModelAdmin):
-#     list_display = ("emp_code", "name", "role", "dept", "designation", "active")
-#     list_filter = ("role", "dept", "active")
-#     search_fields = ("emp_code", "name", "phone")
-#     ordering = ("emp_code",)
-#     readonly_fields = ("created",)
-#     exclude = ("pw_hash",)
-
-
-# admin.site.register([
-#     Attendance,
-#     Company,
-#     Emergency,
-#     Expense,
-#     Group,
-#     GroupMember,
-#     Leave,
-#     Message,
-#     Project,
-#     ProjectUpdate,
-#     PurchaseOrder,
-#     Work,
-# ])
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.hashers import make_password

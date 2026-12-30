@@ -30,7 +30,7 @@ SECRET_KEY = os.environ.get(
 PROD = os.environ.get('PROD') == '1'
 DEBUG = not PROD
 
-ALLOWED_HOSTS = ['localhost','127.0.0.1', '192.168.43.86']
+ALLOWED_HOSTS = ['localhost','127.0.0.1', '192.168.43.86', '35.154.19.88']
 
 
 # Application definition

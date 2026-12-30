@@ -30,7 +30,7 @@ SECRET_KEY = os.environ.get(
 PROD = os.environ.get('PROD') == '1'
 DEBUG = not PROD
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['localhost','127.0.0.1', '192.168.43.86']
 
 
 # Application definition
@@ -170,4 +170,3 @@ MAILERS = {
     },
 }
 
-ALLOWED_HOSTS = ['localhost','127.0.0.1', '192.168.1.7']
